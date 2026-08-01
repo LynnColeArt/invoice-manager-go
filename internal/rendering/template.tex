@@ -1,0 +1,58 @@
+% Invoice Template
+\documentclass[a4paper,11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{luacode}
+
+\geometry{margin=1in}
+
+% Lua code to read the snapshot.json file
+\directlua{
+    local f = io.open("snapshot.json", "r")
+    local content = f:read("*all")
+    f:close()
+
+    -- Simple JSON parsing for the sake of the demo
+    -- In a real app, we'd use a proper Lua JSON library
+    local json = require("json")
+    data = json.decode(content)
+}
+
+\begin{document}
+
+\begin{flushright}
+    \textbf{Invoice \#\lua{data.number}} \\
+    Date: \lua{data.issue_date} \\
+    Due Date: \lua{data.due_date}
+\end{flushright}
+
+\section*{Bill To:}
+\lua{data.client_name} \\
+\lua{data.client_address} \\
+\lua{data.client_tax_id}
+
+\vspace{1cm}
+
+\begin{tabularx}{\textwidth}{X r r r}
+    \toprule
+    \textbf{Description} & \textbf{Qty} & \textbf{Rate} & \textbf{Total} \\
+    \midrule
+    \lua{
+        for _, item in ipairs(data.items) do
+            tex.print(item.description .. " & " .. item.quantity .. " & " .. item.rate .. " & " .. item.total .. " \\\\")
+        end
+    }
+    \bottomrule
+\end{tabularx}
+
+\vspace{0.5cm}
+\begin{flushright}
+    Subtotal: \lua{data.subtotal} \\
+    Tax (\lua{data.tax_rate}): \lua{data.tax_amount} \\
+    \textbf{Total: \lua{data.total_amount}}
+\end{flushright}
+
+\end{document}
