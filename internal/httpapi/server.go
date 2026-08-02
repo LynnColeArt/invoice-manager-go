@@ -7,7 +7,6 @@ import (
 	"invoice-manager/internal/invoice"
 	"invoice-manager/internal/payment"
 	"invoice-manager/internal/project"
-	"invoice-manager/internal.rendering" // wait, rendering.Renderer
 	"invoice-manager/internal/rendering"
 	"invoice-manager/internal/reporting"
 	"net/http"

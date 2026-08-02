@@ -141,7 +141,7 @@ export default function InvoicesPage() {
               <th className="p-4 font-semibold">Actions</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody style={{ textAlign: 'center' }}>
             {invoices.map(inv => (
               <tr key={inv.id} className="border-b last:border-b-0 hover:bg-gray-50 transition-colors">
                 <td className="p-4 font-mono text-sm">{inv.number}</td>
@@ -158,7 +158,6 @@ export default function InvoicesPage() {
                 <td className="p-4 font-medium">${(inv.total_amount / 100).toFixed(2)}</td>
                 <td className="p-4 flex gap-2">
                   {inv.status === 'DRAFT' && <button onClick={() => handleTransition(inv.id, 'ISSUED')} className="text-xs bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700">Issue</button>}
-                  {inv.status === 'ISSUED' && <button onClick={() => handleTransition(inv.id, 'PAID')} className="text-xs bg-green-600 text-white px-2 py-1 rounded hover:bg-green-700">Mark Paid</button>}
                   {inv.status !== 'VOIDED' && <button onClick={() => handleTransition(inv.id, 'VOIDED')} className="text-xs bg-gray-500 text-white px-2 py-1 rounded hover:bg-gray-600">Void</button>}
                   <a href={`/api/invoices/pdf?id=${inv.id}`} target="_blank" className="text-xs bg-gray-200 text-gray-700 px-2 py-1 rounded hover:bg-gray-300">PDF</a>
                 </td>

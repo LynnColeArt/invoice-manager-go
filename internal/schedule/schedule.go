@@ -1,7 +1,6 @@
 package schedule
 
 import (
-	"errors"
 	"fmt"
 	"invoice-manager/internal/invoice"
 	"time"

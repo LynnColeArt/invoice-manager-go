@@ -15,24 +15,38 @@
     local content = f:read("*all")
     f:close()
 
-    -- Simple JSON parsing for the sake of the demo
-    -- In a real app, we'd use a proper Lua JSON library
     local json = require("json")
     data = json.decode(content)
+
+    function escape(s)
+        if s == nil then return "" end
+        local str = tostring(s)
+        str = str:gsub("\\", "\\\\")
+        str = str:gsub("%{", "\\{")
+        str = str:gsub("%}", "\\}")
+        str = str:gsub("%$", "\\$")
+        str = str:gsub("%%", "\\%%")
+        str = str:gsub("%&", "\\&")
+        str = str:gsub("#", "\\#")
+        str = str:gsub("_", "\\_")
+        str = str:gsub("%^", "\\^")
+        str = str:gsub("~", "\\~")
+        return str
+    end
 }
 
 \begin{document}
 
 \begin{flushright}
-    \textbf{Invoice \#\lua{data.number}} \\
-    Date: \lua{data.issue_date} \\
-    Due Date: \lua{data.due_date}
+    \textbf{Invoice \#\lua{escape(data.number)}} \\
+    Date: \lua{escape(data.issue_date)} \\
+    Due Date: \lua{escape(data.due_date)}
 \end{flushright}
 
 \section*{Bill To:}
-\lua{data.client_name} \\
-\lua{data.client_address} \\
-\lua{data.client_tax_id}
+\lua{escape(data.client_name)} \\
+\lua{escape(data.client_address)} \\
+\lua{escape(data.client_tax_id)}
 
 \vspace{1cm}
 
@@ -42,7 +56,7 @@
     \midrule
     \lua{
         for _, item in ipairs(data.items) do
-            tex.print(item.description .. " & " .. item.quantity .. " & " .. item.rate .. " & " .. item.total .. " \\\\")
+            tex.print(escape(item.description) .. " & " .. escape(item.quantity) .. " & " .. escape(item.rate) .. " & " .. escape(item.total) .. " \\\\")
         end
     }
     \bottomrule
@@ -50,9 +64,9 @@
 
 \vspace{0.5cm}
 \begin{flushright}
-    Subtotal: \lua{data.subtotal} \\
-    Tax (\lua{data.tax_rate}): \lua{data.tax_amount} \\
-    \textbf{Total: \lua{data.total_amount}}
+    Subtotal: \lua{escape(data.subtotal)} \\
+    Tax (\lua{escape(data.tax_rate)}): \lua{escape(data.tax_amount)} \\
+    \textbf{Total: \lua{escape(data.total_amount)}}
 \end{flushright}
 
 \end{document}

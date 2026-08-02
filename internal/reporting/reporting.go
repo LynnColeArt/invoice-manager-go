@@ -1,7 +1,6 @@
 package reporting
 
 import (
-	"fmt"
 	"invoice-manager/internal/invoice"
 	"time"
 )
@@ -15,7 +14,7 @@ type Report struct {
 }
 
 type Repository interface {
-	GetInvoices() ([]*invoice.Invoice, error)
+	ListAll() ([]*invoice.Invoice, error)
 }
 
 type Service struct {
@@ -27,7 +26,7 @@ func NewService(repo Repository) *Service {
 }
 
 func (s *Service) GenerateFinancialSummary() (*Report, error) {
-	invs, err := s.repo.GetInvoices()
+	invs, err := s.repo.ListAll()
 	if err != nil {
 		return nil, err
 	}

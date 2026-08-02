@@ -23,9 +23,12 @@ This project follows a strict separation of concerns to ensure financial integri
 
 ### Backend
 ```bash
+# Optional: Set a custom API key
+export API_KEY=your-secret-key
+
 go run cmd/server/main.go
 ```
-The server will start on `:8080`.
+The server will start on `:8080`. Defaults to `test-api-key` if API_KEY is not set.
 
 ### Frontend
 ```bash

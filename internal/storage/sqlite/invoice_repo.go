@@ -134,10 +134,33 @@ func (r *InvoiceRepo) Delete(id string) error {
 }
 
 func (r *InvoiceRepo) GetNextNumber() (string, error) {
-	var nextNo int
-	err := r.db.QueryRow("SELECT COALESCE(MAX(CAST(SUBSTR(number, 5) AS INTEGER)), 1000) + 1 FROM invoices").Scan(&nextNo)
+	tx, err := r.db.Begin()
 	if err != nil {
 		return "", err
 	}
+	defer tx.Rollback()
+
+	// Ensure the sequence exists
+	_, err = tx.Exec("INSERT INTO sequences (name, value) VALUES ('invoice_number', 1000) ON CONFLICT(name) DO NOTHING")
+	if err != nil {
+		return "", err
+	}
+
+	// Increment and get the new value
+	_, err = tx.Exec("UPDATE sequences SET value = value + 1 WHERE name = 'invoice_number'")
+	if err != nil {
+		return "", err
+	}
+
+	var nextNo int
+	err = tx.QueryRow("SELECT value FROM sequences WHERE name = 'invoice_number'").Scan(&nextNo)
+	if err != nil {
+		return "", err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+
 	return fmt.Sprintf("INV-%d", nextNo), nil
 }

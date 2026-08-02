@@ -3,6 +3,8 @@ package invoice
 import (
 	"errors"
 	"fmt"
+	"invoice-manager/internal/storage"
+	"math"
 	"time"
 )
 
@@ -16,7 +18,11 @@ func (m Money) ToFloat() float64 {
 }
 
 func FromFloat(f float64) Money {
-	return Money(f * 100)
+	return Money(math.Round(f * 100))
+}
+
+func RoundHalfUp(f float64) Money {
+	return Money(math.Round(f))
 }
 
 type InvoiceItem struct {
@@ -94,13 +100,21 @@ func (s *Service) CreateInvoice(clientID, projectID string, items []*InvoiceItem
 		return nil, fmt.Errorf("failed to allocate invoice number: %w", err)
 	}
 
+	// Generate IDs for the invoice and all its items
+	invID := storage.GenerateID("inv")
+	var itemsWithIDs []*InvoiceItem
+	for _, item := range items {
+		item.ID = storage.GenerateID("itm")
+		itemsWithIDs = append(itemsWithIDs, item)
+	}
+
 	inv := &Invoice{
-		ID:        generateID(),
+		ID:        invID,
 		Number:    num,
 		ClientID:  clientID,
 		ProjectID: projectID,
 		Status:    StatusDraft,
-		Items:     items,
+		Items:     itemsWithIDs,
 		TaxRate:   taxRate,
 		IssueDate: time.Now(),
 		DueDate:   time.Now().AddDate(0, 0, 30), // Default 30 days
@@ -119,12 +133,12 @@ func (s *Service) CreateInvoice(clientID, projectID string, items []*InvoiceItem
 func (s *Service) calculateTotals(inv *Invoice) {
 	var subtotal Money
 	for _, item := range inv.Items {
-		item.Total = Money(item.Quantity * float64(item.Rate))
+		item.Total = RoundHalfUp(item.Quantity * float64(item.Rate))
 		subtotal += item.Total
 	}
 
 	inv.Subtotal = subtotal
-	inv.TaxAmount = Money(float64(subtotal) * inv.TaxRate)
+	inv.TaxAmount = RoundHalfUp(float64(subtotal) * inv.TaxRate)
 	inv.TotalAmount = inv.Subtotal + inv.TaxAmount
 }
 
@@ -204,5 +218,5 @@ func (s *Service) ListInvoices(clientID string) ([]*Invoice, error) {
 }
 
 func generateID() string {
-	return fmt.Sprintf("inv_%d", time.Now().UnixNano())
+	return storage.GenerateID("inv")
 }

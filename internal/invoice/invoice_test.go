@@ -44,11 +44,21 @@ func TestCalculateTotals(t *testing.T) {
 			wantTax:   0,
 			wantTotal: 1000,
 		},
+		{
+			name: "Rounding check",
+			items: []*InvoiceItem{
+				{Quantity: 1.5, Rate: 1005}, // 1507.5 -> 1508
+			},
+			taxRate:   0.15, // 1508 * 0.15 = 226.2 -> 226
+			wantSub:   1508,
+			wantTax:   226,
+			wantTotal: 1734,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := NewService(nil, nil)
+			svc := NewService(nil, nil, nil)
 			inv := &Invoice{
 				Items:   tt.items,
 				TaxRate: tt.taxRate,

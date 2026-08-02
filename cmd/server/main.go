@@ -11,8 +11,8 @@ import (
 	"invoice-manager/internal/project"
 	"invoice-manager/internal/rendering"
 	"invoice-manager/internal/schedule"
+	"invoice-manager/internal/reporting"
 	"invoice-manager/internal/storage"
-	"invoice-manager/internal/storage/memstore"
 	"invoice-manager/internal/storage/sqlite"
 	"net/http"
 	"os"
@@ -51,7 +51,12 @@ func main() {
 	auditRepo := sqlite.NewAuditRepo(db)
 
 	// 5. Initialize Auth
-	authSvc := auth.NewManager("test-api-key")
+			apiKey := os.Getenv("API_KEY")
+		if apiKey == "" {
+			fmt.Println("API_KEY environment variable not set, using default 'test-api-key'")
+			apiKey = "test-api-key"
+		}
+		authSvc := auth.NewManager(apiKey)
 
 	// 6. Initialize Services
 	auditSvc := audit.NewService(auditRepo)
@@ -62,6 +67,7 @@ func main() {
 	invoiceSvc := invoice.NewService(invoiceRepo, auditSvc, paymentRepo)
 	paymentSvc := payment.NewService(paymentRepo, invoiceSvc, auditSvc)
 	scheduleSvc := schedule.NewService(scheduleRepo, invoiceSvc)
+	reportingSvc := reporting.NewService(invoiceRepo)
 	renderer := rendering.NewRenderer(outputDir)
 
 	// Start scheduling worker
@@ -76,7 +82,7 @@ func main() {
 	}()
 
 	// Initialize server
-	srv := httpapi.NewServer(clientSvc, projectSvc, invoiceSvc, paymentSvc, renderer, authSvc)
+	srv := httpapi.NewServer(clientSvc, projectSvc, invoiceSvc, paymentSvc, renderer, reportingSvc, authSvc)
 
 	if err := http.ListenAndServe(":8080", srv.Handler()); err != nil {
 		panic(err)

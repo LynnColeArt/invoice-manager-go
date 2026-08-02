@@ -3,7 +3,6 @@ package sqlite
 import (
 	"database/sql"
 	"invoice-manager/internal/client"
-	"time"
 )
 
 type ClientRepo struct {
