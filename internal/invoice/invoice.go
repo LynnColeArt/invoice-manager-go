@@ -3,6 +3,7 @@ package invoice
 import (
 	"errors"
 	"fmt"
+	"invoice-manager/internal/project"
 	"invoice-manager/internal/storage"
 	"math"
 	"time"
@@ -60,12 +61,11 @@ type Invoice struct {
 }
 
 type Repository interface {
-	Create(i *Invoice) error
+	CreateWithNextNumber(i *Invoice) (string, error)
 	Get(id string) (*Invoice, error)
 	ListByClient(clientID string) ([]*Invoice, error)
 	Update(i *Invoice) error
 	Delete(id string) error
-	GetNextNumber() (string, error)
 }
 
 type PaymentProvider interface {
@@ -73,17 +73,18 @@ type PaymentProvider interface {
 }
 
 type Service struct {
-	repo      Repository
-	auditSvc  AuditLogger
-	paySvc    PaymentProvider
+	repo       Repository
+	projectSvc *project.Service
+	auditSvc   AuditLogger
+	paySvc     PaymentProvider
 }
 
 type AuditLogger interface {
 	LogEvent(domain, entityID, action, oldVal, newVal, userID string) error
 }
 
-func NewService(repo Repository, auditSvc AuditLogger, paySvc PaymentProvider) *Service {
-	return &Service{repo: repo, auditSvc: auditSvc, paySvc: paySvc}
+func NewService(repo Repository, projectSvc *project.Service, auditSvc AuditLogger, paySvc PaymentProvider) *Service {
+	return &Service{repo: repo, projectSvc: projectSvc, auditSvc: auditSvc, paySvc: paySvc}
 }
 
 func (s *Service) CreateInvoice(clientID, projectID string, items []*InvoiceItem, taxRate float64) (*Invoice, error) {
@@ -95,9 +96,35 @@ func (s *Service) CreateInvoice(clientID, projectID string, items []*InvoiceItem
 		return nil, errors.New("at least one line item is required")
 	}
 
-	num, err := s.repo.GetNextNumber()
-	if err != nil {
-		return nil, fmt.Errorf("failed to allocate invoice number: %w", err)
+	// Validation
+	for _, item := range items {
+		if item == nil {
+			return nil, errors.New("line items cannot be nil")
+		}
+		if item.Description == "" {
+			return nil, errors.New("line item description is required")
+		}
+		if math.IsInf(item.Quantity, 0) || math.IsNaN(item.Quantity) {
+			return nil, errors.New("invalid quantity")
+		}
+		if math.IsInf(float64(item.Rate), 0) || math.IsNaN(float64(item.Rate)) {
+			return nil, errors.New("invalid rate")
+		}
+	}
+
+	if math.IsInf(taxRate, 0) || math.IsNaN(taxRate) {
+		return nil, errors.New("invalid tax rate")
+	}
+
+	// Verify project belongs to client
+	if projectID != "" {
+		p, err := s.projectSvc.GetProject(projectID)
+		if err != nil {
+			return nil, fmt.Errorf("project not found: %w", err)
+		}
+		if p.ClientID != clientID {
+			return nil, errors.New("project does not belong to the specified client")
+		}
 	}
 
 	// Generate IDs for the invoice and all its items
@@ -110,7 +137,6 @@ func (s *Service) CreateInvoice(clientID, projectID string, items []*InvoiceItem
 
 	inv := &Invoice{
 		ID:        invID,
-		Number:    num,
 		ClientID:  clientID,
 		ProjectID: projectID,
 		Status:    StatusDraft,
@@ -124,9 +150,12 @@ func (s *Service) CreateInvoice(clientID, projectID string, items []*InvoiceItem
 
 	s.calculateTotals(inv)
 
-	if err := s.repo.Create(inv); err != nil {
-		return nil, err
+	num, err := s.repo.CreateWithNextNumber(inv)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create invoice with number: %w", err)
 	}
+	inv.Number = num
+
 	return inv, nil
 }
 

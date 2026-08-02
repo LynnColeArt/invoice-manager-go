@@ -51,23 +51,22 @@ func main() {
 	auditRepo := sqlite.NewAuditRepo(db)
 
 	// 5. Initialize Auth
-			apiKey := os.Getenv("API_KEY")
-		if apiKey == "" {
-			fmt.Println("API_KEY environment variable not set, using default 'test-api-key'")
-			apiKey = "test-api-key"
-		}
-		authSvc := auth.NewManager(apiKey)
+	apiKey := os.Getenv("API_KEY")
+	if apiKey == "" {
+		panic("API_KEY environment variable must be set")
+	}
+	authSvc := auth.NewManager(apiKey)
 
 	// 6. Initialize Services
 	auditSvc := audit.NewService(auditRepo)
 	clientSvc := client.NewService(clientRepo)
 	projectSvc := project.NewService(projectRepo)
 
-	// The invoice service now needs the payment repo to calculate totals
-	invoiceSvc := invoice.NewService(invoiceRepo, auditSvc, paymentRepo)
-	paymentSvc := payment.NewService(paymentRepo, invoiceSvc, auditSvc)
+	// The invoice service now needs the project service for validation and payment repo to calculate totals
+	invoiceSvc := invoice.NewService(invoiceRepo, projectSvc, auditSvc, paymentRepo)
+	paymentSvc := payment.NewService(paymentRepo, invoiceSvc, auditSvc, db)
 	scheduleSvc := schedule.NewService(scheduleRepo, invoiceSvc)
-	reportingSvc := reporting.NewService(invoiceRepo)
+	reportingSvc := reporting.NewService(invoiceRepo, paymentRepo)
 	renderer := rendering.NewRenderer(outputDir)
 
 	// Start scheduling worker

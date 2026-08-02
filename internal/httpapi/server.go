@@ -52,6 +52,9 @@ func (s *Server) routes() {
 
 func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Limit request body size to 1MB
+		r.Body = http.MaxBytesReader(w, r.Body, 1024*1024)
+
 		key := r.Header.Get("X-API-Key")
 		if err := s.authMgr.Authenticate(key); err != nil {
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -59,6 +62,12 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	}
+}
+
+func decodeJSON(r *http.Request, v interface{}) error {
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(v)
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +91,7 @@ func (s *Server) handleClients(w http.ResponseWriter, r *http.Request) {
 			Address string `json:"address"`
 			TaxID   string `json:"tax_id"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err := decodeJSON(r, &req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -118,7 +127,7 @@ func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
 			Name        string `json:"name"`
 			Description string `json:"description"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err := decodeJSON(r, &req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -155,7 +164,7 @@ func (s *Server) handleInvoices(w http.ResponseWriter, r *http.Request) {
 			TaxRate   float64             `json:"tax_rate"`
 			Items     []*invoice.InvoiceItem `json:"items"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err := decodeJSON(r, &req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -181,7 +190,7 @@ func (s *Server) handleTransition(w http.ResponseWriter, r *http.Request) {
 		ID     string `json:"id"`
 		Status string `json:"status"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSON(r, &req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -208,7 +217,13 @@ func (s *Server) handlePDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	path, err := s.renderer.RenderPDF(inv)
+	client, err := s.clientSvc.GetClient(inv.ClientID)
+	if err != nil {
+		http.Error(w, "client not found", http.StatusInternalServerError)
+		return
+	}
+
+	path, err := s.renderer.RenderPDF(inv, client.Name, client.Address, client.TaxID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -239,7 +254,7 @@ func (s *Server) handlePayments(w http.ResponseWriter, r *http.Request) {
 			Amount    int64  `json:"amount"`
 			Method    string `json:"method"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err := decodeJSON(r, &req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}

@@ -4,7 +4,6 @@ CREATE TABLE IF NOT EXISTS sequences (
 );
 
 CREATE TABLE IF NOT EXISTS clients (
-
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     email TEXT NOT NULL,
@@ -27,11 +26,11 @@ CREATE TABLE IF NOT EXISTS invoices (
     number TEXT NOT NULL UNIQUE,
     client_id TEXT NOT NULL,
     project_id TEXT,
-    status TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('DRAFT', 'ISSUED', 'PAID', 'VOIDED')),
     subtotal INTEGER,
     tax_rate REAL,
     tax_amount INTEGER,
-    total_amount INTEGER,
+    total_amount INTEGER CHECK (total_amount >= 0),
     issue_date DATETIME,
     due_date DATETIME,
     created_at INTEGER,
@@ -46,25 +45,25 @@ CREATE TABLE IF NOT EXISTS invoice_items (
     description TEXT,
     quantity REAL,
     rate INTEGER,
-    total INTEGER,
+    total INTEGER CHECK (total >= 0),
     FOREIGN KEY (invoice_id) REFERENCES invoices(id)
 );
 
 CREATE TABLE IF NOT EXISTS payments (
     id TEXT PRIMARY KEY,
     invoice_id TEXT NOT NULL,
-	amount INTEGER,
-	date DATETIME,
-	method TEXT,
-	created_at INTEGER,
-	FOREIGN KEY (invoice_id) REFERENCES invoices(id)
+    amount INTEGER CHECK (amount > 0),
+    date DATETIME,
+    method TEXT,
+    created_at INTEGER,
+    FOREIGN KEY (invoice_id) REFERENCES invoices(id)
 );
 
 CREATE TABLE IF NOT EXISTS schedules (
     id TEXT PRIMARY KEY,
     client_id TEXT NOT NULL,
     project_id TEXT,
-    recurrence TEXT,
+    recurrence TEXT CHECK (recurrence IN ('DAILY', 'WEEKLY', 'MONTHLY')),
     tax_rate REAL,
     next_run_date DATETIME,
     created_at INTEGER,

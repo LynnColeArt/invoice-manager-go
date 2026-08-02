@@ -36,19 +36,19 @@ type Repository interface {
 	ListDue() ([]*Schedule, error)
 	Update(s *Schedule) error
 	Delete(id string) error
+	ProcessSchedule(sch *Schedule) error
 }
 
 type Service struct {
 	repo Repository
-	invoiceSvc InvoiceCreator
+}
+
+func NewService(repo Repository, invSvc InvoiceCreator) *Service {
+	return &Service{repo: repo}
 }
 
 type InvoiceCreator interface {
 	CreateInvoice(clientID, projectID string, items []*invoice.InvoiceItem, taxRate float64) (*invoice.Invoice, error)
-}
-
-func NewService(repo Repository, invSvc InvoiceCreator) *Service {
-	return &Service{repo: repo, invoiceSvc: invSvc}
 }
 
 func (s *Service) ProcessSchedules() error {
@@ -58,40 +58,13 @@ func (s *Service) ProcessSchedules() error {
 	}
 
 	for _, sch := range due {
-		// Create the actual invoice
-		var items []*invoice.InvoiceItem
-		for _, itm := range sch.Items {
-			items = append(items, &invoice.InvoiceItem{
-				Description: itm.Description,
-				Quantity:    itm.Quantity,
-				Rate:        invoice.Money(itm.Rate),
-			})
-		}
-
-		_, err := s.invoiceSvc.CreateInvoice(sch.ClientID, sch.ProjectID, items, sch.TaxRate)
-		if err != nil {
-			fmt.Printf("Failed to create scheduled invoice for %s: %v\n", sch.ID, err)
+		if err := s.repo.ProcessSchedule(sch); err != nil {
+			fmt.Printf("Failed to process schedule %s: %v\n", sch.ID, err)
 			continue
 		}
-
-		// Update next run date
-		s.advanceSchedule(sch)
-		s.repo.Update(sch)
 	}
 
 	return nil
-}
-
-func (s *Service) advanceSchedule(sch *Schedule) {
-	now := time.Now()
-	switch sch.Recurrence {
-	case Daily:
-		sch.NextRunDate = now.AddDate(0, 0, 1)
-	case Weekly:
-		sch.NextRunDate = now.AddDate(0, 0, 7)
-	case Monthly:
-		sch.NextRunDate = now.AddDate(0, 1, 0)
-	}
 }
 
 func generateID() string {

@@ -1,7 +1,6 @@
 {
   "compilerOptions": {
     "target": "ESNext",
-    "useFileManager": true,
     "jsx": "react-jsx",
     "module": "ESNext",
     "moduleResolution": "node",

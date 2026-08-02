@@ -58,7 +58,7 @@ func TestCalculateTotals(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := NewService(nil, nil, nil)
+			svc := NewService(nil, nil, nil, nil)
 			inv := &Invoice{
 				Items:   tt.items,
 				TaxRate: tt.taxRate,

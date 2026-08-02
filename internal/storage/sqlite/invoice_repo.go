@@ -14,32 +14,58 @@ func NewInvoiceRepo(db *sql.DB) *InvoiceRepo {
 	return &InvoiceRepo{db: db}
 }
 
-func (r *InvoiceRepo) Create(i *invoice.Invoice) error {
+func (r *InvoiceRepo) CreateWithNextNumber(i *invoice.Invoice) (string, error) {
 	tx, err := r.db.Begin()
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer tx.Rollback()
 
-	_, err = tx.Exec(
-		"INSERT INTO invoices (id, number, client_id, project_id, status, subtotal, tax_rate, tax_amount, total_amount, issue_date, due_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		i.ID, i.Number, i.ClientID, i.ProjectID, i.Status, i.Subtotal, i.TaxRate, i.TaxAmount, i.TotalAmount, i.IssueDate, i.DueDate, i.CreatedAt, i.UpdatedAt,
-	)
+	// Ensure the sequence exists
+	_, err = tx.Exec("INSERT INTO sequences (name, value) VALUES ('invoice_number', 1000) ON CONFLICT(name) DO NOTHING")
 	if err != nil {
-		return err
+		return "", err
 	}
 
+	// Increment and get the new value
+	_, err = tx.Exec("UPDATE sequences SET value = value + 1 WHERE name = 'invoice_number'")
+	if err != nil {
+		return "", err
+	}
+
+	var nextNo int
+	err = tx.QueryRow("SELECT value FROM sequences WHERE name = 'invoice_number'").Scan(&nextNo)
+	if err != nil {
+		return "", err
+	}
+
+	number := fmt.Sprintf("INV-%d", nextNo)
+
+	// Insert invoice
+	_, err = tx.Exec(
+		"INSERT INTO invoices (id, number, client_id, project_id, status, subtotal, tax_rate, tax_amount, total_amount, issue_date, due_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		i.ID, number, i.ClientID, i.ProjectID, i.Status, i.Subtotal, i.TaxRate, i.TaxAmount, i.TotalAmount, i.IssueDate, i.DueDate, i.CreatedAt, i.UpdatedAt,
+	)
+	if err != nil {
+		return "", err
+	}
+
+	// Insert items
 	for _, item := range i.Items {
 		_, err = tx.Exec(
 			"INSERT INTO invoice_items (id, invoice_id, description, quantity, rate, total) VALUES (?, ?, ?, ?, ?, ?)",
 			item.ID, i.ID, item.Description, item.Quantity, item.Rate, item.Total,
 		)
 		if err != nil {
-			return err
+			return "", err
 		}
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+
+	return number, nil
 }
 
 func (r *InvoiceRepo) Get(id string) (*invoice.Invoice, error) {
@@ -131,36 +157,4 @@ func (r *InvoiceRepo) Delete(id string) error {
 		return err
 	}
 	return tx.Commit()
-}
-
-func (r *InvoiceRepo) GetNextNumber() (string, error) {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return "", err
-	}
-	defer tx.Rollback()
-
-	// Ensure the sequence exists
-	_, err = tx.Exec("INSERT INTO sequences (name, value) VALUES ('invoice_number', 1000) ON CONFLICT(name) DO NOTHING")
-	if err != nil {
-		return "", err
-	}
-
-	// Increment and get the new value
-	_, err = tx.Exec("UPDATE sequences SET value = value + 1 WHERE name = 'invoice_number'")
-	if err != nil {
-		return "", err
-	}
-
-	var nextNo int
-	err = tx.QueryRow("SELECT value FROM sequences WHERE name = 'invoice_number'").Scan(&nextNo)
-	if err != nil {
-		return "", err
-	}
-
-	if err := tx.Commit(); err != nil {
-		return "", err
-	}
-
-	return fmt.Sprintf("INV-%d", nextNo), nil
 }
